@@ -5,7 +5,7 @@ Each task is a ready spec. You can hand it to an AI coding assistant as the prom
 | # | Task | Size |
 |---|---|---|
 | 01 | ✅ Done: [Memory store + schema validation](01-memory-store.md) → [how to use it](../docs/memory-store.md) | S |
-| 02 | [Predictions block + unlock gate](02-predictions-block.md) | M |
+| 02 | ✅ Done: [Predictions block + unlock gate](02-predictions-block.md) → [how to use it](../docs/predictions-usage.md) | M |
 | 03 | [Auditor + review queue](03-auditor.md) | M |
 | 04 | [Meeting companion v1](04-meeting-companion.md) | M |
 | 05 | [Personality Notes](05-personality-notes.md) | S |

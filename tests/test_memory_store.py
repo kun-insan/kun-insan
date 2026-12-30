@@ -258,3 +258,25 @@ def test_failed_save_changes_nothing(store, tmp_path, monkeypatch):
 @pytest.mark.skipif(os.name != "posix", reason="POSIX permissions")
 def test_file_is_private(store, tmp_path):
     assert stat.S_IMODE((tmp_path / "me.kunstore").stat().st_mode) == 0o600
+
+
+# --- state of other blocks ----------------------------------------------
+
+
+def test_version_1_exports_still_load(store):
+    entry = job(store)
+    data = json.loads(store.export_json())
+    data["version"] = 1
+    del data["state"]
+    store.import_json(json.dumps(data), replace=True)
+    assert store.list() == [entry]
+
+
+def test_state_is_a_copy_and_survives_entry_changes(store, tmp_path):
+    store.set_state("x", {"a": [1]})
+    store.get_state("x")["a"].append(2)
+    job(store)
+    assert store.get_state("x") == {"a": [1]}
+    assert MemoryStore.open(tmp_path / "me.kunstore", PASS).get_state("x") == {"a": [1]}
+    with pytest.raises(StoreError):
+        store.import_json(store.export_json())
