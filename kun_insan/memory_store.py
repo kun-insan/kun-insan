@@ -28,9 +28,10 @@ from .crypto import StoreError, WrongPassphrase
 __all__ = ["Conflict", "InvalidEntry", "MemoryStore", "StoreError", "WrongPassphrase"]
 
 Entry = dict[str, Any]
+State = dict[str, dict[str, Any]]
 
 EXPORT_FORMAT = "kun-insan-memory"
-EXPORT_VERSION = 1
+EXPORT_VERSION = 2  # 2 added "state"; version 1 can still be read
 
 # docs/blocks/memory-blocks.md. Other blocks must pass review_every_days.
 DEFAULT_REVIEW_DAYS = {
@@ -127,11 +128,12 @@ class MemoryStore:
     one process at a time: there is no locking between processes.
     """
 
-    def __init__(self, path: Path, key: bytes, salt: bytes, entries: dict[str, Entry]):
+    def __init__(self, path: Path, key: bytes, salt: bytes, entries: dict[str, Entry], state: State):
         self._path = path
         self._key = key
         self._salt = salt
         self._entries = entries
+        self._state = state
 
     # --- open / create -------------------------------------------------
 
@@ -142,7 +144,7 @@ class MemoryStore:
         if path.exists():
             raise FileExistsError(path)
         salt = crypto.new_salt()
-        store = cls(path, crypto.derive_key(passphrase, salt), salt, {})
+        store = cls(path, crypto.derive_key(passphrase, salt), salt, {}, {})
         store._commit({})
         return store
 
@@ -153,7 +155,7 @@ class MemoryStore:
         salt = crypto.read_salt(blob)
         key = crypto.derive_key(passphrase, salt)
         text = crypto.decrypt(key, blob).decode("utf-8")
-        return cls(path, key, salt, _parse(text))
+        return cls(path, key, salt, *_parse(text))
 
     # --- read ----------------------------------------------------------
 
@@ -277,11 +279,23 @@ class MemoryStore:
             raise KeyError(entry_id)
         self._commit({k: v for k, v in self._entries.items() if k != entry_id})
 
+    # --- state of other blocks -----------------------------------------
+
+    def get_state(self, name: str) -> dict[str, Any]:
+        """Working data of another block (e.g. the prediction log), {} if none."""
+        return copy.deepcopy(self._state.get(name, {}))
+
+    def set_state(self, name: str, value: dict[str, Any]) -> None:
+        """Save a block's working data. Encrypted and exported with everything else."""
+        # Through JSON, so what's in memory is exactly what a reopen would give.
+        value = json.loads(json.dumps(value, allow_nan=False))
+        self._commit(self._entries, {**self._state, name: value})
+
     # --- export / import -----------------------------------------------
 
     def export_json(self) -> str:
         """The whole store as readable JSON. NOT encrypted: keep it safe."""
-        return _dump(self._entries)
+        return _dump(self._entries, self._state)
 
     def import_json(self, text: str, *, replace: bool = False) -> int:
         """Load an export and return how many entries it held.
@@ -289,17 +303,18 @@ class MemoryStore:
         All or nothing: one bad entry and nothing changes. A store that already
         has entries is only replaced when `replace=True`.
         """
-        entries = _parse(text)
-        if self._entries and not replace:
+        entries, state = _parse(text)
+        if (self._entries or self._state) and not replace:
             raise StoreError("store is not empty: pass replace=True to replace everything in it")
-        self._commit(entries)
+        self._commit(entries, state)
         return len(entries)
 
     # --- disk ----------------------------------------------------------
 
-    def _commit(self, entries: dict[str, Entry]) -> None:
+    def _commit(self, entries: dict[str, Entry], state: State | None = None) -> None:
         """Write to a temporary file, then swap it in, so a crash can't cut the store short."""
-        blob = crypto.encrypt(self._key, self._salt, _dump(entries).encode("utf-8"))
+        state = self._state if state is None else state
+        blob = crypto.encrypt(self._key, self._salt, _dump(entries, state).encode("utf-8"))
         # mkstemp makes the file readable by its owner only.
         fd, tmp = tempfile.mkstemp(dir=self._path.parent, prefix=f".{self._path.name}.")
         try:
@@ -312,32 +327,37 @@ class MemoryStore:
             Path(tmp).unlink(missing_ok=True)
             raise
         self._entries = entries
+        self._state = state
 
 
-def _dump(entries: dict[str, Entry]) -> str:
+def _dump(entries: dict[str, Entry], state: State) -> str:
     data = {
         "format": EXPORT_FORMAT,
         "version": EXPORT_VERSION,
         "entries": list(entries.values()),
+        "state": state,
     }
     return json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False)
 
 
-def _parse(text: str) -> dict[str, Entry]:
+def _parse(text: str) -> tuple[dict[str, Entry], State]:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as error:
         raise StoreError(f"not valid JSON: {error}") from None
     if not isinstance(data, dict) or data.get("format") != EXPORT_FORMAT:
         raise StoreError("not a Kun Insan memory export")
-    if data.get("version") != EXPORT_VERSION:
+    if data.get("version") not in (1, EXPORT_VERSION):
         raise StoreError(f"unsupported export version: {data.get('version')!r}")
     if not isinstance(data.get("entries"), list):
         raise StoreError("the export has no list of entries")
+    state = data.get("state", {})
+    if not isinstance(state, dict) or not all(isinstance(v, dict) for v in state.values()):
+        raise StoreError("the export has a damaged state section")
     entries: dict[str, Entry] = {}
     for raw in data["entries"]:
         entry = _checked(raw)
         if entry["id"] in entries:
             raise InvalidEntry(f"id: duplicate {entry['id']!r}")
         entries[entry["id"]] = entry
-    return entries
+    return entries, state

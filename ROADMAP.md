@@ -12,7 +12,7 @@ Testers are volunteers with free, exclusive access. They are not paid to try it,
 
 ## Next milestones
 - [x] Memory store + schema (task 01) → [docs/memory-store.md](docs/memory-store.md)
-- [ ] Predictions + unlock gate (task 02)
+- [x] Predictions + unlock gate (task 02) → [docs/predictions-usage.md](docs/predictions-usage.md)
 - [ ] Auditor (task 03)
 - [ ] Orchestrator with permission checks (task 06)
 - [ ] Meeting companion v1 (task 04)
