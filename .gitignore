@@ -9,6 +9,7 @@ instance-*.private.md
 data/
 *.sqlite
 *.db
+*.kunstore
 .DS_Store
 node_modules/
 __pycache__/

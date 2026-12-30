@@ -11,7 +11,7 @@
 Testers are volunteers with free, exclusive access. They are not paid to try it, and they give separate consent for data use and for publishing.
 
 ## Next milestones
-- [ ] Memory store + schema (task 01)
+- [x] Memory store + schema (task 01) → [docs/memory-store.md](docs/memory-store.md)
 - [ ] Predictions + unlock gate (task 02)
 - [ ] Auditor (task 03)
 - [ ] Orchestrator with permission checks (task 06)

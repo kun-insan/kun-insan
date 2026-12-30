@@ -4,7 +4,7 @@ Each task is a ready spec. You can hand it to an AI coding assistant as the prom
 
 | # | Task | Size |
 |---|---|---|
-| 01 | [Memory store + schema validation](01-memory-store.md) | S |
+| 01 | ✅ Done: [Memory store + schema validation](01-memory-store.md) → [how to use it](../docs/memory-store.md) | S |
 | 02 | [Predictions block + unlock gate](02-predictions-block.md) | M |
 | 03 | [Auditor + review queue](03-auditor.md) | M |
 | 04 | [Meeting companion v1](04-meeting-companion.md) | M |
@@ -20,4 +20,4 @@ Each task is a ready spec. You can hand it to an AI coding assistant as the prom
 - Include tests. Sign commits (`git commit -s`).
 - Open an issue "Taking: task NN" before you start, so two people don't build the same thing.
 
-Language/stack: open. Propose it in your issue; first merged task sets the default.
+Language/stack: Python 3.11+, tests with pytest (set by task 01).
